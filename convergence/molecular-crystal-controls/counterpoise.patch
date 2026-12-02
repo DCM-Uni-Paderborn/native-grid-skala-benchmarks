@@ -1,0 +1,73 @@
+--- a/src/qs_vxc_atom.F
++++ b/src/qs_vxc_atom.F
+@@ -1369,7 +1369,69 @@
+             atom_composite_nelec = SUM(composite_grid_weights* &
+                                        (composite_density(:, 1) + composite_density(:, 2)))
+             CALL para_env%sum(atom_composite_nelec)
+-            IF (atom_composite_reference .AND. my_calculate_forces) THEN
++            IF (ANY(my_kind_set%ghost)) THEN
++               ! In counterpoise calculations the orbital space includes ghost functions,
++               ! but the atom-centred XC quadrature belongs to the physical fragment.
++               CPASSERT(para_env%num_pe == 1 .AND. ALL(cell%perd == 0))
++               CPASSERT(atom_composite_reference .AND. .NOT. atom_composite_diagnostic)
++               CPASSERT(.NOT. my_calculate_forces .AND. .NOT. use_virial)
++               BLOCK
++                  INTEGER :: a, k, row, n, offset, first, last
++                  INTEGER, ALLOCATABLE :: atoms(:), rows(:)
++                  INTEGER(KIND=int_8), ALLOCATABLE :: sizes(:)
++                  REAL(dp), ALLOCATABLE :: coords(:, :), xyz(:, :), images(:, :)
++                  REAL(dp), ALLOCATABLE :: partition(:), distances(:), w(:), wa(:)
++                  REAL(dp), ALLOCATABLE :: density(:, :), grad(:, :, :), kin(:, :)
++                  REAL(dp), ALLOCATABLE :: vr(:, :), vg(:, :, :), vt(:, :)
++
++                  atoms = PACK([(a, a=1,composite_local_natom)], &
++                               [(.NOT. my_kind_set(composite_atom_kind(composite_local_atoms(a)))%ghost, &
++                                 a=1,composite_local_natom)])
++                  n = SIZE(atoms)
++                  CPASSERT(n > 0 .AND. n < composite_local_natom)
++                  coords = composite_local_atom_coords(:, atoms)
++                  sizes = composite_local_grid_sizes(atoms)
++                  ALLOCATE (rows(SUM(sizes)), partition(n), distances(n), images(3,n))
++                  composite_grid_weights = 0.0_dp
++                  offset = 0
++                  DO k = 1, n
++                     a = composite_local_atoms(atoms(k))
++                     first = composite_atom_start(a)
++                     last = composite_atom_end(a)
++                     DO row = first, last
++                        CALL smooth_atom_partition(composite_grid_coords(:,row), coords, cell, partition, images, distances)
++                        composite_grid_weights(row) = composite_base_grid_weights(row)*partition(k)
++                        offset = offset + 1
++                        rows(offset) = row
++                     END DO
++                  END DO
++                  CPASSERT(offset == SIZE(rows))
++                  xyz = composite_grid_coords(:,rows)
++                  w = composite_grid_weights(rows)
++                  wa = composite_atomic_grid_weights(rows)
++                  density = composite_density(rows,:)
++                  grad = composite_grad(rows,:,:)
++                  kin = composite_kin(rows,:)
++                  atom_composite_nelec = SUM(w*(density(:,1) + density(:,2)))
++                  CALL skala_gapw_atom_composite_energy(my_xc_section, para_env, density, grad, kin, &
++                                                       xyz, w, wa, sizes, coords, atom_composite_exc, vr, vg, vt)
++                  ! The usual adjoint still includes density contributions from every basis
++                  ! centre. Scatter the model derivatives only to rows actually evaluated.
++                  ALLOCATE (composite_density_grad(composite_nflat,2), composite_grad_grad(composite_nflat,3,2), &
++                            composite_kin_grad(composite_nflat,2))
++                  composite_density_grad = 0.0_dp
++                  composite_grad_grad = 0.0_dp
++                  composite_kin_grad = 0.0_dp
++                  composite_density_grad(rows,:) = vr
++                  composite_grad_grad(rows,:,:) = vg
++                  composite_kin_grad(rows,:) = vt
++                  IF (native_grid_diagnostics) THEN
++                     iw = cp_logger_get_default_io_unit()
++                     IF (iw > 0) WRITE (iw,'(1X,A,3(1X,I0))') &
++                        "SKALA_GPW| Counterpoise physical centres, all centres, model grid rows", n, composite_local_natom, offset
++                  END IF
++               END BLOCK
++            ELSE IF (atom_composite_reference .AND. my_calculate_forces) THEN
+                CALL skala_gapw_atom_composite_energy( &
+                   my_xc_section, para_env, composite_density, composite_grad, composite_kin, &
+                   composite_grid_coords, composite_grid_weights, composite_atomic_grid_weights, &

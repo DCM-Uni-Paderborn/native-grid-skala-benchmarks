@@ -13,7 +13,8 @@ one-centre reconstruction for molecular and condensed-phase calculations**.
 | 50 primary band gaps across 28 materials | [Band gaps](benchmarks/band-gaps), sampled edges, reference comparisons and seven direct/one-centre controls |
 | Cutoff, atom quadrature, adjoint, derivatives and symmetry | [Numerical controls](convergence) |
 | Isolated-cell padding | [Padding controls](diagnostics/molecular-padding-convergence) |
-| Current manuscript and ESI | [Compact sources](paper/pccp) |
+| Crystal basis changes, water-dimer counterpoise, quintuple-zeta ice and CO2 timings | [Inputs, outputs and results](convergence/molecular-crystal-controls) |
+| Original manuscript and ESI | [Compact source snapshot](paper/pccp) |
 
 The package contains the data used by the current paper and the evidence needed
 to reproduce its analyses. Superseded comparisons and unused publication assets
@@ -32,7 +33,7 @@ python3 -B scripts/reproduce_paper.py --output /tmp/native-skala-analysis --figu
 
 Figure generation additionally requires Matplotlib. Output must be outside this
 immutable data tree. [Data coverage](paper/pccp/data-coverage.json) maps every
-manuscript/ESI table and figure to its sources. The [file manifest](paper/pccp/file-manifest.json)
+original manuscript/ESI table and figure to its sources. The [additional controls](convergence/molecular-crystal-controls) map the revised comparisons. The [file manifest](paper/pccp/file-manifest.json)
 records hashes for all deposited files except itself.
 
 ## External Molecular Comparison

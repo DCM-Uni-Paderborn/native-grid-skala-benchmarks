@@ -28,6 +28,11 @@ band-edge checks.
 
 ## Numerical Sources
 
+The [additional molecular-crystal controls](convergence/molecular-crystal-controls)
+reproduce revised Table 3, ESI Table S8, the water-dimer and ice basis tests,
+and ESI Table S14. Run `python3 -B scripts/crystal_controls.py` for their
+unrounded numerical results. The original TeX snapshot below is unchanged.
+
 - **Molecules:** `benchmarks/dietGMTKN55/dataset.json` fixes the 62 reactions,
   stoichiometry, references and 420 selected native executions. The external
   comparison is a small pinned extract, not a copy of the GauXC dataset.

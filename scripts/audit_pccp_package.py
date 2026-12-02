@@ -14,6 +14,7 @@ from analyze_molecular import analyze as molecular
 from analyze_band_gaps import analyze as band_gaps
 from basis_sensitivity import assess as basis_assessment
 from data_checks import compare_nested, package_files
+from crystal_controls import assess as crystal_controls
 from additional_checks import ae_cutoff, adjoint, wavefunction_comparison, paper_coverage
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -218,6 +219,8 @@ def main():
     report['adjoint'] = adjoint()
     report['correlated_crystal_methods'] = len(wavefunction_comparison())
     report['paper_coverage'] = paper_coverage()
+    compare_nested(crystal_controls(), read('convergence/molecular-crystal-controls/results.json'))
+    report['revision_control_outputs'] = len(list((ROOT / 'convergence/molecular-crystal-controls/cases').glob('*/output.out')))
     report['archived_outputs'] = sum(p.name == 'output.out' for p in package_files())
     print(json.dumps(report, indent=2))
 

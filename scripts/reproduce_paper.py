@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 
 from data_checks import ROOT
+from crystal_controls import assess as crystal_controls
 from analyze_molecular import analyze as molecular
 from analyze_band_gaps import analyze as band_gaps
 from basis_sensitivity import assess
@@ -54,14 +55,20 @@ def main():
                'LC10_literature': literature(fits), 'crystals': selected_pairs(crystal['complete_pairs']),
                'crystal_basis': matched_basis_errors(assessment()),
                'crystal_wavefunction': wavefunction_comparison(), 'crystal_DFT': crystal_dft()}
+    results['crystal_controls'] = crystal_controls()
     for name, data in results.items():
         (destination / (name + '.json')).write_text(json.dumps(data, indent=2, allow_nan=False) + '\n')
     write_csv(destination / 'molecular.csv', [{'reaction': r['reaction'], 'reference_kcal_mol': r['reference_kcal_mol'],
                                              **r['energies_kcal_mol']} for r in mol['rows']])
     write_csv(destination / 'LC10_fits.csv', fits)
-    write_csv(destination / 'crystal-comparison.csv', [
+    comparison = [
         {'method': row['method'], **dict(zip(('CO2', 'NH3', 'urea'), row['energies_kJ_mol'])),
-         'MAE_kJ_mol': row['statistics']['MAE']} for row in crystal_comparison()])
+         'MAE_kJ_mol': row['statistics']['MAE']} for row in crystal_comparison()]
+    i = next(i for i, row in enumerate(comparison) if row['method'] == 'GAPW-XC/GTH')
+    comparison[i]['method'] += ' (TZV2P-GTH)'
+    q = results['crystal_controls']['X23_lattice_kJ_mol']['ccGRB-Q']
+    comparison.insert(i+1, {'method': 'GAPW-XC/GTH (ccGRB-Q)', **q['energy'], 'MAE_kJ_mol': q['MAE']})
+    write_csv(destination / 'crystal-comparison.csv', comparison)
     ice, ice_statistics = ice_data({'rows': basis['ice']})
     write_csv(destination / 'ice13.csv', ice)
     (destination / 'ice13-statistics.json').write_text(json.dumps(ice_statistics, indent=2)+'\n')
